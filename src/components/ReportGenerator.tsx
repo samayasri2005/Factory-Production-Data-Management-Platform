@@ -1,0 +1,489 @@
+import React, { useState, useEffect } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useProductionData } from "@/hooks/useProductionData";
+import { PDFExport } from "./PDFExport";
+import { toast } from "sonner";
+import { useAuth } from "@/hooks/useAuth";
+
+export const ReportGenerator = () => {
+  const { entries, isLoading } = useProductionData();
+  const { user } = useAuth();
+  const [selectedDate, setSelectedDate] = useState(
+    new Date().toISOString().split("T")[0],
+  );
+  const [selectedEntry, setSelectedEntry] = useState<any>(null);
+
+  useEffect(() => {
+    // Find entry for selected date - include ALL entries regardless of completion
+    const entry = entries.find((data) => data.date === selectedDate);
+    setSelectedEntry(entry || null);
+  }, [selectedDate, entries]);
+
+  const generatePDFReport = () => {
+    if (!selectedEntry) {
+      toast.error("No production data found for the selected date.");
+      return;
+    }
+
+    // Generate PDF report regardless of how many fields are filled
+    const reportWindow = window.open("", "_blank");
+    if (!reportWindow) {
+      toast.error("Please allow popups to generate PDF");
+      return;
+    }
+
+    const reportHTML = generateReportHTML(selectedEntry, user);
+    reportWindow.document.write(reportHTML);
+    reportWindow.document.close();
+
+    toast.success("PDF report generated successfully!");
+  };
+
+  const generateReportHTML = (data: any, userData: any) => {
+    const userName = userData?.email?.split("@")[0] || "User";
+
+    const formatValue = (value: any) => {
+      if (value === null || value === undefined || value === "") return "-";
+      return typeof value === "number" ? value.toString() : value;
+    };
+
+    return `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Production Report - ${new Date(data.date).toLocaleDateString()}</title>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <style>
+          @page {
+            margin: 15mm;
+            @top-right { content: "Page " counter(page) " of 2"; }
+          }
+          body {
+            font-family: 'Arial', sans-serif;
+            margin: 0;
+            font-size: 12px;
+            color: #333;
+            line-height: 1.4;
+          }
+          .header {
+            text-align: center;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #2563eb;
+            padding-bottom: 10px;
+          }
+          .header h1 {
+            color: #2563eb;
+            margin: 0;
+            font-size: 20px;
+            font-weight: bold;
+          }
+          .header .user-info {
+            font-size: 12px;
+            color: #666;
+            margin: 3px 0;
+          }
+          .header .date-info {
+            font-size: 14px;
+            color: #333;
+            font-weight: 600;
+            margin: 5px 0;
+          }
+          .section {
+            margin-bottom: 15px;
+            break-inside: avoid;
+          }
+          .section-title {
+            font-weight: bold;
+            font-size: 14px;
+            background: linear-gradient(135deg, #f0f9ff, #e0f2fe);
+            padding: 8px 12px;
+            margin-bottom: 10px;
+            border-left: 3px solid #2563eb;
+            border-radius: 3px;
+          }
+          .data-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 4px;
+            margin-bottom: 12px;
+          }
+          .data-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 4px 8px;
+            border-bottom: 1px dotted #ccc;
+            background: #fafafa;
+            font-size: 11px;
+          }
+          }
+          .data-label {
+            font-weight: 600;
+            color: #374151;
+            flex: 1;
+          }
+          .data-value {
+            text-align: right;
+            color: #1f2937;
+            font-family: 'Courier New', monospace;
+            min-width: 40px;
+          }
+          .page-break {
+            page-break-before: always;
+            margin-top: 20px;
+          }
+          .page-header {
+            font-size: 8px;
+            text-align: center;
+            color: #666;
+            margin-bottom: 15px;
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 5px;
+          }
+          @media print {
+            body { font-size: 9px; }
+            .section { page-break-inside: avoid; }
+            .page-break { page-break-before: always; }
+          }
+        </style>
+      </head>
+      <body>
+        <!-- PAGE 1 -->
+        <div class="header">
+          <h1>📊 Daily Production Report</h1>
+          <div class="user-info">Generated by: ${userName} | ${new Date().toLocaleString()}</div>
+          <div class="date-info">Date: ${new Date(data.date).toLocaleDateString()}</div>
+          <div class="user-info">Entry Status: ${getEntryCompletionStatus(data)}</div>
+        </div>
+
+        <!-- FIRST SECTION - PAGE 1 -->
+        <div class="section">
+          <div class="section-title">🏭 Position Levels (%)</div>
+          <div class="data-grid">
+            <div class="data-item"><span class="data-label">CV-1:</span><span class="data-value">${formatValue(data.cv1)}</span></div>
+            <div class="data-item"><span class="data-label">CV-2:</span><span class="data-value">${formatValue(data.cv2)}</span></div>
+            <div class="data-item"><span class="data-label">CV-3:</span><span class="data-value">${formatValue(data.cv3)}</span></div>
+            <div class="data-item"><span class="data-label">PF-1:</span><span class="data-value">${formatValue(data.pf1)}</span></div>
+            <div class="data-item"><span class="data-label">PF-2:</span><span class="data-value">${formatValue(data.pf2)}</span></div>
+            <div class="data-item"><span class="data-label">PF-3:</span><span class="data-value">${formatValue(data.pf3)}</span></div>
+            <div class="data-item"><span class="data-label">F-1:</span><span class="data-value">${formatValue(data.f1)}</span></div>
+            <div class="data-item"><span class="data-label">F-2:</span><span class="data-value">${formatValue(data.f2)}</span></div>
+            <div class="data-item"><span class="data-label">F-3:</span><span class="data-value">${formatValue(data.f3)}</span></div>
+            <div class="data-item"><span class="data-label">F-4:</span><span class="data-value">${formatValue(data.f4)}</span></div>
+            <div class="data-item"><span class="data-label">F-5:</span><span class="data-value">${formatValue(data.f5)}</span></div>
+            <div class="data-item"><span class="data-label">F-6:</span><span class="data-value">${formatValue(data.f6)}</span></div>
+            <div class="data-item"><span class="data-label">WHT:</span><span class="data-value">${formatValue(data.wht)}</span></div>
+          </div>
+        </div>
+
+        <!-- PAGE 2 START -->
+        <div class="page-break">
+          <div class="page-header">
+            Production Report - ${new Date(data.date).toLocaleDateString()} | Page 2 of 2 | Generated by: ${userName}
+          </div>
+
+          <!-- ALL PRODUCTION DETAILS SECTIONS -->
+          <div class="section">
+            <div class="section-title">🏭 Molasses Tanks (%)</div>
+            <div class="data-grid">
+              <div class="data-item"><span class="data-label">Storage Tank 1:</span><span class="data-value">${formatValue(data.molasses_storage_tank1)}</span></div>
+              <div class="data-item"><span class="data-label">Storage Tank 2:</span><span class="data-value">${formatValue(data.molasses_storage_tank2)}</span></div>
+              <div class="data-item"><span class="data-label">Day Tank:</span><span class="data-value">${formatValue(data.molasses_day_tank)}</span></div>
+              <div class="data-item"><span class="data-label">Receiving Tank:</span><span class="data-value">${formatValue(data.molasses_receiving_tank)}</span></div>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-title">🏭 Production Details</div>
+            <div class="data-grid">
+              <div class="data-item"><span class="data-label">ENA (BL):</span><span class="data-value">${formatValue(data.production_ena)}</span></div>
+              <div class="data-item"><span class="data-label">IS (BL):</span><span class="data-value">${formatValue(data.production_is)}</span></div>
+              <div class="data-item"><span class="data-label">ETH (BL):</span><span class="data-value">${formatValue(data.production_eth)}</span></div>
+              <div class="data-item"><span class="data-label">BH Mol:</span><span class="data-value">${formatValue(data.production_bh_mol)}</span></div>
+              <div class="data-item"><span class="data-label">Alcohol (BL):</span><span class="data-value">${formatValue(data.production_alcohol)}</span></div>
+              <div class="data-item"><span class="data-label">Wash Dist (KL):</span><span class="data-value">${formatValue(data.production_wash_dist)}</span></div>
+              <div class="data-item"><span class="data-label">Yield (%):</span><span class="data-value">${formatValue(data.production_yield)}</span></div>
+              <div class="data-item"><span class="data-label">FE:</span><span class="data-value">${formatValue(data.production_fe)}</span></div>
+              <div class="data-item"><span class="data-label">DE:</span><span class="data-value">${formatValue(data.production_de)}</span></div>
+              <div class="data-item"><span class="data-label">TRS (%):</span><span class="data-value">${formatValue(data.production_trs_percent)}</span></div>
+              <div class="data-item"><span class="data-label">FS (%):</span><span class="data-value">${formatValue(data.production_fs_percent)}</span></div>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-title">🔋 Power & Utilities</div>
+            <div class="data-grid">
+              <div class="data-item"><span class="data-label">Power Gen (MW):</span><span class="data-value">${formatValue(data.power_gen)}</span></div>
+              <div class="data-item"><span class="data-label">In-House Cons (MW):</span><span class="data-value">${formatValue(data.power_in_house_cons)}</span></div>
+              <div class="data-item"><span class="data-label">From Dist to Sugar:</span><span class="data-value">${formatValue(data.power_from_dist_to_sugar)}</span></div>
+              <div class="data-item"><span class="data-label">From Sugar to Dist:</span><span class="data-value">${formatValue(data.power_from_sugar_to_dist)}</span></div>
+              <div class="data-item"><span class="data-label">From KEB:</span><span class="data-value">${formatValue(data.power_from_keb)}</span></div>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-title">🔥 Boiler Details</div>
+            <div class="data-grid">
+              <div class="data-item"><span class="data-label">Steam Gen (TPH):</span><span class="data-value">${formatValue(data.boiler_steam_gen)}</span></div>
+              <div class="data-item"><span class="data-label">Slop Cons (KL):</span><span class="data-value">${formatValue(data.boiler_slop_cons)}</span></div>
+              <div class="data-item"><span class="data-label">Feed Water Cons:</span><span class="data-value">${formatValue(data.boiler_feed_water_cons)}</span></div>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-title">⚫ Coal Details (MT)</div>
+            <div class="data-grid">
+              <div class="data-item"><span class="data-label">Opening Balance:</span><span class="data-value">${formatValue(data.coal_ob)}</span></div>
+              <div class="data-item"><span class="data-label">Received:</span><span class="data-value">${formatValue(data.coal_rec)}</span></div>
+              <div class="data-item"><span class="data-label">Consumed:</span><span class="data-value">${formatValue(data.coal_cons)}</span></div>
+              <div class="data-item"><span class="data-label">Closing Balance:</span><span class="data-value">${formatValue(data.coal_cb)}</span></div>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-title">🌾 Bagasse Details (MT)</div>
+            <div class="data-grid">
+              <div class="data-item"><span class="data-label">Opening Balance:</span><span class="data-value">${formatValue(data.bagasse_ob)}</span></div>
+              <div class="data-item"><span class="data-label">Received:</span><span class="data-value">${formatValue(data.bagasse_rec)}</span></div>
+              <div class="data-item"><span class="data-label">Consumed:</span><span class="data-value">${formatValue(data.bagasse_cons)}</span></div>
+              <div class="data-item"><span class="data-label">Closing Balance:</span><span class="data-value">${formatValue(data.bagasse_cb)}</span></div>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-title">💧 Water Treatment Details</div>
+            <div class="data-grid">
+              <div class="data-item"><span class="data-label">Raw Water Tank 1&2:</span><span class="data-value">${formatValue(data.raw_water_tank1)}</span></div>
+              <div class="data-item"><span class="data-label">DM Water Tank 1&2:</span><span class="data-value">${formatValue(data.dm_water_tank1)}</span></div>
+              <div class="data-item"><span class="data-label">Filter Water:</span><span class="data-value">${formatValue(data.filter_water)}</span></div>
+              <div class="data-item"><span class="data-label">Soft Water:</span><span class="data-value">${formatValue(data.soft_water)}</span></div>
+              <div class="data-item"><span class="data-label">C-Lye:</span><span class="data-value">${formatValue(data.c_lye)}</span></div>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-title">🌊 Lagoon & Slop Data</div>
+            <div class="data-grid">
+              <div class="data-item"><span class="data-label">Lagoon Level at 5:00am:</span><span class="data-value">${formatValue(data.lagoon_level_at_5am)}</span></div>
+              <div class="data-item"><span class="data-label">Slop Reading:</span><span class="data-value">${formatValue(data.slop_reading)}</span></div>
+              <div class="data-item"><span class="data-label">Return Reading:</span><span class="data-value">${formatValue(data.return_reading)}</span></div>
+            </div>
+          </div>
+        </div>
+
+        <script>
+          window.onload = function() {
+            window.print();
+            window.onafterprint = function() {
+              window.close();
+            };
+          };
+        </script>
+      </body>
+      </html>
+    `;
+  };
+
+  const getEntryCompletionStatus = (data: any) => {
+    const totalFields = Object.keys(data).length;
+    const filledFields = Object.values(data).filter(
+      (value) =>
+        value !== null && value !== undefined && value !== "" && value !== 0,
+    ).length;
+    const percentage = Math.round((filledFields / totalFields) * 100);
+
+    if (percentage === 100) return "Complete Entry";
+    if (percentage >= 50) return `Partial Entry (${percentage}% filled)`;
+    if (percentage > 0) return `Minimal Entry (${percentage}% filled)`;
+    return "Empty Entry";
+  };
+
+  const exportData = () => {
+    const dataStr = JSON.stringify(entries, null, 2);
+    const dataBlob = new Blob([dataStr], { type: "application/json" });
+    const url = URL.createObjectURL(dataBlob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `production_data_backup_${new Date().toISOString().split("T")[0]}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+
+    toast.success("Production data exported successfully!");
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center p-8">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+          <p className="mt-4 text-gray-600">Loading production data...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            📊 Generate PDF Report
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div>
+            <Label htmlFor="reportDate">Select Date</Label>
+            <Input
+              id="reportDate"
+              type="date"
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value)}
+            />
+          </div>
+
+          {selectedEntry ? (
+            <div className="p-4 bg-green-50 rounded-lg border border-green-200">
+              <p className="text-green-800 font-medium">
+                ✅ Production data found for{" "}
+                {new Date(selectedDate).toLocaleDateString()}
+              </p>
+              <p className="text-sm text-green-600 mt-1">
+                Entry status: {getEntryCompletionStatus(selectedEntry)}
+              </p>
+              <p className="text-xs text-green-500 mt-1">
+                Record ID: {selectedEntry.id}
+              </p>
+            </div>
+          ) : (
+            <div className="p-4 bg-yellow-50 rounded-lg border border-yellow-200">
+              <p className="text-yellow-800 font-medium">
+                ⚠️ No production data found for{" "}
+                {new Date(selectedDate).toLocaleDateString()}
+              </p>
+              <p className="text-sm text-yellow-600 mt-1">
+                Please select a date with existing data or create a new entry
+                first.
+              </p>
+            </div>
+          )}
+
+          <div className="flex gap-2">
+            <Button
+              onClick={generatePDFReport}
+              disabled={!selectedEntry}
+              className="flex-1"
+            >
+              📄 Generate PDF Report
+            </Button>
+            {selectedEntry && (
+              <PDFExport data={selectedEntry} date={selectedDate} />
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            💾 Data Backup & Export
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-sm text-gray-600">
+            Export all production data for backup or transfer to another device.
+          </p>
+
+          <Button onClick={exportData} variant="outline" className="w-full">
+            📦 Export All Data (JSON)
+          </Button>
+
+          <div className="text-sm text-gray-500 space-y-1">
+            <p>
+              • Total entries: <strong>{entries.length}</strong>
+            </p>
+            <p>
+              • Export includes all production records (partial and complete)
+            </p>
+            <p>• Use this file to restore data on another device</p>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            📋 Available Reports
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {entries.length === 0 ? (
+            <div className="text-center py-8">
+              <p className="text-gray-500 mb-4">
+                No production data available for reports.
+              </p>
+              <p className="text-sm text-gray-400">
+                Create your first entry in the Data Entry tab.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2 max-h-60 overflow-y-auto">
+              {entries
+                .slice()
+                .reverse()
+                .map((entry) => (
+                  <div
+                    key={entry.id}
+                    className="flex justify-between items-center p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
+                  >
+                    <div className="flex-1">
+                      <div className="font-medium">
+                        {new Date(entry.date).toLocaleDateString()}
+                      </div>
+                      <div className="text-sm text-gray-500">
+                        {getEntryCompletionStatus(entry)} • Created:{" "}
+                        {new Date(entry.created_at).toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setSelectedDate(entry.date);
+                          // Generate PDF directly for this specific entry
+                          if (!entry) {
+                            toast.error(
+                              "No production data found for this entry.",
+                            );
+                            return;
+                          }
+
+                          const reportWindow = window.open("", "_blank");
+                          if (!reportWindow) {
+                            toast.error("Please allow popups to generate PDF");
+                            return;
+                          }
+
+                          const reportHTML = generateReportHTML(entry, user);
+                          reportWindow.document.write(reportHTML);
+                          reportWindow.document.close();
+
+                          toast.success("PDF report generated successfully!");
+                        }}
+                      >
+                        📄 PDF
+                      </Button>
+                      <PDFExport data={entry} date={entry.date} />
+                    </div>
+                  </div>
+                ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+};
